@@ -6,3 +6,6 @@ Note - At this point in time only the code for communicating between a Crestron 
 the Tailwind iQ3 Garage Door Controller has been tested.
 
 v1.1 - Misc bug fixes
+
+v1.2 - added support for IQ3 V2, added all attributes to garage door & lights
+    lights still untested
