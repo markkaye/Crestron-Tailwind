@@ -1,0 +1,156 @@
+/*******************************************************************************************
+  SIMPL+ Module Information
+*******************************************************************************************/
+/*
+Dealer Name:
+System Name:
+System Number:
+Programmer: JMB - updated by mk 1332521 Ontario Inc
+Comments:
+*/
+
+/*******************************************************************************************
+  Compiler Directives
+*******************************************************************************************/
+#SYMBOL_NAME "Tailwind Comm Manager v1.1"
+#HINT "Module that Manages Communications between a Crestron Processor and Tailwind Devices"
+#CATEGORY "32" 
+#DEFAULT_VOLATILE
+#ENABLE_STACK_CHECKING
+//#ENABLE_TRACE
+
+#HELP_BEGIN
+Module that Manages Communications between a Crestron Processor and Tailwind devices
+
+Inputs
+    Init                     - Pulise to initialize communications
+    Debug_Message_Output     - Sets where debug messages will be sent
+                             - 0 = None, 1 = Console, 2 = Error Log, 3 = Both 
+
+Outputs
+    Init_Complete            - Triggers other modules to initialize
+		
+Paramteters
+    Crestron_Processor_IP    - IP Address of Crestron Processor
+    Crestron_Processor_Port  - IP port that Tailwind Devices will use to communicate with Crestron Processor
+    Tailwind Token           - a.Login on Tailwind Web dashboard (web.gotailwind.com)
+                               b.Find the Local Control Key page and get the code.
+                               c. If the key is leaked, you may create a new one.(make sure device is 
+                                  online when generating a new password)
+    Startup_Debug_Msg_Output - Where to Send Debug Messages - None, Console, Error Log, or Both
+                             - This sets where messages will be sent starting at initialization
+                             - It can later be changed through the Debug_Message_Output analog input  
+#HELP_END
+
+/*******************************************************************************************
+  Include Libraries
+*******************************************************************************************/
+
+#USER_SIMPLSHARP_LIBRARY "Tailwind" 
+
+/*******************************************************************************************
+  DIGITAL, ANALOG and SERIAL INPUTS and OUTPUTS
+*******************************************************************************************/
+DIGITAL_INPUT _SKIP_, _SKIP_, _SKIP_, _SKIP_;
+DIGITAL_INPUT Init, Restart_Server;
+ANALOG_INPUT  _SKIP_, _SKIP_, Debug_Message_Output;
+DIGITAL_OUTPUT _SKIP_, _SKIP_, _SKIP_, _SKIP_;
+DIGITAL_OUTPUT Init_Complete, Server_Online;
+
+/*******************************************************************************************
+  Parameters
+*******************************************************************************************/
+STRING_PARAMETER Crestron_Processor_IP[128];
+INTEGER_PARAMETER Crestron_Processor_Port;
+STRING_PARAMETER Tailwind_Token[20];
+INTEGER_PARAMETER Startup_Debug_Msg_Output;
+
+/*******************************************************************************************
+  Parameter Properties
+*******************************************************************************************/
+
+#BEGIN_PARAMETER_PROPERTIES Crestron_Processor_IP
+	propValidUnits = unitString;
+	propShortDescription = "IP Address of Crestron Processor";
+	#BEGIN_PROP_FULL_DESCRIPTION "IP Address of Crestron Processor" #END_PROP_FULL_DESCRIPTION
+#END_PARAMETER_PROPERTIES
+
+#BEGIN_PARAMETER_PROPERTIES Crestron_Processor_Port
+	propValidUnits = unitDecimal;
+	propBounds = 1d , 65535d;
+	propDefaultValue = 9000d;
+	propShortDescription = "IP port that Tailwind devices will use to communicate with Crestron Processor";
+	#BEGIN_PROP_FULL_DESCRIPTION  "IP port that Tailwind devices will use to communicate with Crestron Processor"  #END_PROP_FULL_DESCRIPTION
+#END_PARAMETER_PROPERTIES
+
+#BEGIN_PARAMETER_PROPERTIES Tailwind_Token
+	propValidUnits = unitString;
+	propShortDescription = "Tailwind security token for API communications";
+	#BEGIN_PROP_FULL_DESCRIPTION "Tailwind security token for API communications" #END_PROP_FULL_DESCRIPTION
+#END_PARAMETER_PROPERTIES
+
+#BEGIN_PARAMETER_PROPERTIES Startup_Debug_Msg_Output
+	propValidUnits = unitDecimal;
+	propDefaultUnit = unitDecimal;
+	propDefaultValue = 0d;
+	propList = { 0d , "None" } , { 1d , "Console" } , { 2d , "Error Log" } , { 3d , "Both" };
+	propShortDescription = "Where to Send Debug Messages - None, Console, Error Log, or Both";
+	#BEGIN_PROP_FULL_DESCRIPTION  "Where to Send Debug Messages - None, Console, Error Log, or Both"  #END_PROP_FULL_DESCRIPTION
+#END_PARAMETER_PROPERTIES
+
+/*******************************************************************************************
+  Global Variables
+*******************************************************************************************/
+Tailwind myTailwind;
+
+/*******************************************************************************************
+  Functions
+*******************************************************************************************/
+
+/*******************************************************************************************
+  Event Handlers
+*******************************************************************************************/
+PUSH Init
+{
+	//Initialize the server
+	if (myTailwind.Initialize(Crestron_Processor_IP,
+		itoa(Crestron_Processor_Port), Tailwind_Token, Startup_Debug_Msg_Output) = 1)
+	{
+		Server_Online = ON;
+		pulse(10, Init_Complete);
+	}
+	else
+	{
+		Server_Online = OFF;
+	}
+}
+
+PUSH Restart_Server
+{
+	//Tear down and recreate the http server
+	if (myTailwind.Restart_Server() = 1)
+	{
+		Server_Online = ON;
+	}
+	else
+	{
+		Server_Online = OFF;
+	}
+}
+
+Change Debug_Message_Output
+{
+	//Change where debug messages will be sent
+	myTailwind.Set_Debug_Message_Output(Debug_Message_Output);
+}
+
+/*******************************************************************************************
+  Main()
+******************************************************************************************/
+
+Function Main()
+{
+	WaitforInitializationComplete();
+}
+
+

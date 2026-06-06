@@ -1,0 +1,167 @@
+/*******************************************************************************************
+  SIMPL+ Module Information
+*******************************************************************************************/
+/*
+Dealer Name:
+System Name:
+System Number:
+Programmer:	JMB
+Comments:
+*/
+
+/*******************************************************************************************
+  Compiler Directives
+*******************************************************************************************/
+#SYMBOL_NAME "Tailwind Light v1.0"
+#HINT "Tailwind Light"
+#CATEGORY "32" 
+#DEFAULT_VOLATILE
+#ENABLE_STACK_CHECKING
+//#ENABLE_TRACE
+
+#HELP_BEGIN
+Licensing
+
+
+This module works the Tailwind API to control a garage door operner  
+
+Inputs
+    Init              - Pulse to initialize communications
+
+    Auto              - Pulse to light mode to auto
+    Manual            - Pulse to set light mode to manual
+
+Outputs
+    Auto_FB           - High if light in auto mode
+    Manual_FB         - High if light in manual mode
+		
+Paramteters
+    Device_IP        - IP Address of Tailwind iQ3
+#HELP_END
+
+/*******************************************************************************************
+  Include Libraries
+*******************************************************************************************/
+#INCLUDEPATH "C:\Users\jaymb\Documents\Crestron\CLZ"
+#USER_SIMPLSHARP_LIBRARY "Tailwind"
+
+/*******************************************************************************************
+  DIGITAL, ANALOG and SERIAL INPUTS and OUTPUTS
+*******************************************************************************************/
+DIGITAL_INPUT 		_SKIP_,  _SKIP_, Init, _SKIP_;
+DIGITAL_INPUT		_SKIP_, Auto, Manual;
+DIGITAL_OUTPUT		_SKIP_,  _SKIP_, _SKIP_,  _SKIP_;
+DIGITAL_OUTPUT		_SKIP_, Auto_FB, Manual_FB;
+
+/*******************************************************************************************
+  Parameters
+*******************************************************************************************/
+STRING_PARAMETER Device_IP[20];
+
+/*******************************************************************************************
+  Parameter Properties
+*******************************************************************************************/
+#BEGIN_PARAMETER_PROPERTIES Device_IP
+	propValidUnits = unitString;
+	propShortDescription = "IP Address of Tailwind iQ3";
+	#BEGIN_PROP_FULL_DESCRIPTION  "IP Address of Tailwind iQ3"  #END_PROP_FULL_DESCRIPTION
+#END_PARAMETER_PROPERTIES
+
+/*******************************************************************************************
+  Global Variables
+*******************************************************************************************/
+INTEGER Startup_Lock;
+
+Tailwind MyTailwind;
+
+/*******************************************************************************************
+  Functions
+*******************************************************************************************/
+function processFeedback(STRING Light_Mode)
+{
+	trace("Tailwind Light - processFeedback - Light_Mode = %s\n", Light_Mode);
+
+
+	if (Light_Mode = "")
+	{
+		Auto_FB = OFF;
+		Manual_FB = OFF;
+	}
+	else if (Light_Mode = "auto")
+	{
+		Manual_FB = OFF;
+		Auto_FB = ON;
+	}
+	else if (Light_Mode = "manual")
+	{
+		Auto_FB = OFF;
+		Manual_FB = ON;
+	}
+	else
+	{
+		Auto_FB = OFF;
+		Manual_FB = OFF;
+		trace("Tailwind Light - processFeedback - Unspported Light Mode = %s\n", Light_Mode);
+	}
+}
+
+
+/*******************************************************************************************
+  Event Handlers
+*******************************************************************************************/
+PUSH Init
+{
+	If(Startup_Lock = 1)
+	{   		 
+		trace("Tailwind Light - Init\n");
+		MyTailwind.Set_Status_Report_URL(Device_IP);
+		Delay(100);
+		MyTailwind.Get_Device_Status(Device_IP);
+		Startup_Lock = 2;
+	}
+}
+
+Push Auto
+{
+	If(Startup_Lock = 2)
+	{   		 
+		trace("Tailwind Light - Auto\n");
+		MyTailwind.Set_Light_Mode(Device_IP, "auto");
+	}
+}
+
+Push Manual
+{
+	If(Startup_Lock = 2)
+	{   		 
+		trace("Tailwind Light - Manual\n");
+		MyTailwind.Set_Light_Mode(Device_IP, "manual");
+	}
+}
+
+
+EVENTHANDLER _onSerialValueChange(SerialChangeEventArgs e)
+{
+
+	If (e.Device_IP = Device_IP)
+	{
+		trace("Tailwind Light - EventHandler - Device_IP = %s, Light_Mode = %s\n", e.Device_IP, e.Light_Mode);
+		processFeedback(e.Light_Mode);
+	}
+}
+
+/*******************************************************************************************
+  Main()
+*******************************************************************************************/
+Function Main()
+{
+	Startup_Lock = 0;
+    WaitForInitializationComplete();
+	Auto_FB = Off;
+	Manual_FB = Off;
+	RegisterEvent(SignalChangeEvents, onSerialValueChange, _onSerialValueChange);
+	Startup_Lock = 1;
+	Trace("Tailwind Light - EventHandler - Main Complete\n");
+}
+
+

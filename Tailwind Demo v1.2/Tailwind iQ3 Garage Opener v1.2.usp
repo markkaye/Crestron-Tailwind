@@ -1,0 +1,377 @@
+/*******************************************************************************************
+  SIMPL+ Module Information
+*******************************************************************************************/
+/*
+Dealer Name:
+System Name:
+System Number:
+Programmer:	JMB - updated by mk 1332521 Ontario Inc
+Comments:
+*/
+
+/*******************************************************************************************
+  Compiler Directives
+*******************************************************************************************/
+#SYMBOL_NAME "Tailwind iQ3 Garage Opener v1.2"
+#HINT "Tailwind iQ3 Garage Opener"
+#CATEGORY "32"
+#DEFAULT_VOLATILE
+#ENABLE_STACK_CHECKING
+//#ENABLE_TRACE
+
+#HELP_BEGIN
+This module works the Tailwind API to control a garage door operner
+
+Inputs
+    Init              - Pulse to initialize communications
+
+    Poll              - Poll for current state
+
+    Open_*            - Pulse to open a garage door
+    Close_*           - Pulse to close a garage door
+
+Outputs
+    Open_*_FB         - High if door open
+    Close_*_FB        - High if door closed
+
+    Door_Num          - Number of doors reported by device
+    Night_Mode_En     - Night mode enabled (1=on, 0=off)
+    Led_Brightness    - LED brightness level
+    Router_Rssi       - Router RSSI value
+
+    Door_*_Lockup     - Door lockup state
+    Door_*_Disabled   - Door disabled state
+
+    Result$           - Result string from device
+    Product$          - Product identifier
+    Dev_Id$           - Device ID
+    Proto_Ver$        - Protocol version
+    Fw_Ver$           - Firmware version
+    Notify_Event$     - Notify event string
+
+Paramteters
+    Device_IP        - IP Address of Tailwind iQ3
+    Door_Count       - The number of garage door openers
+                       connected to the Tailwind iQ3
+#HELP_END
+
+/*******************************************************************************************
+  Include Libraries
+*******************************************************************************************/
+#USER_SIMPLSHARP_LIBRARY "Tailwind"
+
+/*******************************************************************************************
+  DIGITAL, ANALOG and SERIAL INPUTS and OUTPUTS
+*******************************************************************************************/
+DIGITAL_INPUT 		_SKIP_,  _SKIP_, Init, _SKIP_;
+DIGITAL_INPUT		_SKIP_, Poll, _SKIP_;
+DIGITAL_INPUT		_SKIP_, Open_1, Close_1;
+DIGITAL_INPUT		_SKIP_, Open_2, Close_2;
+DIGITAL_INPUT		_SKIP_, Open_3, Close_3;
+
+DIGITAL_OUTPUT		_SKIP_, _SKIP_, _SKIP_,  _SKIP_, _SKIP_, _SKIP_,  _SKIP_;
+DIGITAL_OUTPUT		_SKIP_, Open_1_FB, Close_1_FB;
+DIGITAL_OUTPUT		_SKIP_, Open_2_FB, Close_2_FB;
+DIGITAL_OUTPUT		_SKIP_, Open_3_FB, Close_3_FB;
+
+ANALOG_OUTPUT		Door_Num, Night_Mode_En, Led_Brightness, Router_Rssi;
+ANALOG_OUTPUT		Door_1_Lockup, Door_1_Disabled;
+ANALOG_OUTPUT		Door_2_Lockup, Door_2_Disabled;
+ANALOG_OUTPUT		Door_3_Lockup, Door_3_Disabled;
+ANALOG_OUTPUT		Notify_Door_Idx;
+
+STRING_OUTPUT		Result$, Product$, Dev_Id$, Proto_Ver$, Fw_Ver$, Notify_Event$;
+
+/*******************************************************************************************
+  Parameters
+*******************************************************************************************/
+STRING_PARAMETER Device_IP[20];
+INTEGER_PARAMETER Door_Count;
+
+/*******************************************************************************************
+  Parameter Properties
+*******************************************************************************************/
+#BEGIN_PARAMETER_PROPERTIES Device_IP
+	propValidUnits = unitString;
+	propShortDescription = "IP Address of Tailwind iQ3";
+	#BEGIN_PROP_FULL_DESCRIPTION  "IP Address of Tailwind iQ3"  #END_PROP_FULL_DESCRIPTION
+#END_PARAMETER_PROPERTIES
+
+#BEGIN_PARAMETER_PROPERTIES Door_Count
+	propValidUnits = unitDecimal;
+	propDefaultValue = 1d;
+	propList = { 1d , "One Door" } , { 2d , "Two Door" }  , { 3d , "Three Doors" };
+	propShortDescription = "Number of Doors in Garage Connected to Tailwind iQ3";
+	#BEGIN_PROP_FULL_DESCRIPTION  "Number of Doors in Garage Connected to Tailwind iQ3"  #END_PROP_FULL_DESCRIPTION
+#END_PARAMETER_PROPERTIES
+
+/*******************************************************************************************
+  Global Variables
+*******************************************************************************************/
+INTEGER Startup_Lock;
+
+Tailwind MyTailwind;
+
+/*******************************************************************************************
+  Functions
+*******************************************************************************************/
+function processFeedback(SerialChangeEventArgs e)
+{
+	trace("Tailwind iQ3 - processFeedback - Door_Count = %d, Door_1_State = %s, Door_2_State = %s, Door_3_State = %s\n",
+		Door_Count, e.Door_1_State, e.Door_2_State, e.Door_3_State);
+
+	// Top-level attributes
+	Result$ = e.Result;
+	Product$ = e.Product;
+	Dev_Id$ = e.Dev_Id;
+	Proto_Ver$ = e.Proto_Ver;
+	Door_Num = e.Door_Num;
+	Night_Mode_En = e.Night_Mode_En;
+	Fw_Ver$ = e.Fw_Ver;
+	Led_Brightness = e.Led_Brightness;
+	Router_Rssi = e.Router_Rssi;
+
+	// Notify attributes
+	Notify_Door_Idx = e.Notify_Door_Idx;
+	Notify_Event$ = e.Notify_Event;
+
+	//Door 1 Logic
+	if (Door_Count >= 1)
+	{
+		Door_1_Lockup = e.Door_1_Lockup;
+		Door_1_Disabled = e.Door_1_Disabled;
+
+		//State
+		if (e.Door_1_State = "")
+		{
+			Open_1_FB = OFF;
+			Close_1_FB = OFF;
+		}
+		else if (e.Door_1_State = "open")
+		{
+			Close_1_FB = OFF;
+			OPen_1_FB = ON;
+		}
+		else if (e.Door_1_State = "close")
+		{
+			Open_1_FB = OFF;
+			Close_1_FB = ON;
+		}
+		else
+		{
+			Open_1_FB = OFF;
+			Close_1_FB = OFF;
+			trace("Tailwind iQ3 - processFeedback - Unspported State for Door 1 = %s\n", e.Door_1_State);
+		}
+	}
+
+	//Door 2 Logic
+	if (Door_Count >= 2)
+	{
+		Door_2_Lockup = e.Door_2_Lockup;
+		Door_2_Disabled = e.Door_2_Disabled;
+
+		//State
+		if (e.Door_2_State = "")
+		{
+			Open_2_FB = OFF;
+			Close_2_FB = OFF;
+		}
+		else if (e.Door_2_State = "open")
+		{
+			Close_2_FB = OFF;
+			OPen_2_FB = ON;
+		}
+		else if (e.Door_2_State = "close")
+		{
+			Open_2_FB = OFF;
+			Close_2_FB = ON;
+		}
+		else
+		{
+			Open_2_FB = OFF;
+			Close_2_FB = OFF;
+			trace("Tailwind iQ3 - processFeedback - Unspported State for Door 2 = %s\n", e.Door_2_State);
+		}
+	}
+
+	//Door 3 Logic
+	if (Door_Count >= 3)
+	{
+		Door_3_Lockup = e.Door_3_Lockup;
+		Door_3_Disabled = e.Door_3_Disabled;
+
+		//State
+		if (e.Door_3_State = "")
+		{
+			Open_3_FB = OFF;
+			Close_3_FB = OFF;
+		}
+		else if (e.Door_3_State = "open")
+		{
+			Close_3_FB = OFF;
+			OPen_3_FB = ON;
+		}
+		else if (e.Door_3_State = "close")
+		{
+			Open_3_FB = OFF;
+			Close_3_FB = ON;
+		}
+		else
+		{
+			Open_3_FB = OFF;
+			Close_3_FB = OFF;
+			trace("Tailwind iQ3 - processFeedback - Unspported State for Door 3 = %s\n", e.Door_3_State);
+		}
+	}
+}
+
+
+/*******************************************************************************************
+  Event Handlers
+*******************************************************************************************/
+PUSH Init
+{
+	If(Startup_Lock = 1)
+	{
+		trace("Tailwind iQ3 - Init\n");
+		MyTailwind.Set_Status_Report_URL(Device_IP);
+		Delay(100);
+		MyTailwind.Get_Device_Status(Device_IP);
+		Startup_Lock = 2;
+	}
+}
+
+PUSH Poll
+{
+	If(Startup_Lock = 2)
+	{
+		MyTailwind.Get_Device_Status(Device_IP);
+	}
+}
+
+Push Open_1
+{
+	If(Startup_Lock = 2)
+	{
+		trace("Tailwind iQ3 - Open_1\n");
+		if (Door_Count >= 1)
+		{
+			MyTailwind.Send_Garage_Door_Command(Device_IP, 0, "open");
+		}
+		else
+		{
+			trace("Tailwind iQ3 - Door 1 Action Outside Range of Door Count = %d\n", Door_Count);
+		}
+	}
+}
+
+Push Open_2
+{
+	If(Startup_Lock = 2)
+	{
+		trace("Tailwind iQ3 - Open_2\n");
+		if (Door_Count >= 2)
+		{
+			MyTailwind.Send_Garage_Door_Command(Device_IP, 1, "open");
+		}
+		else
+		{
+			trace("Tailwind iQ3 - Door 2 Action Outside Range of Door Count = %d\n", Door_Count);
+		}
+	}
+}
+
+Push Open_3
+{
+	If(Startup_Lock = 2)
+	{
+		trace("Tailwind iQ3 - Open_3\n");
+		if (Door_Count >= 3)
+		{
+			MyTailwind.Send_Garage_Door_Command(Device_IP, 2, "open");
+		}
+		else
+		{
+			trace("Tailwind iQ3 - Door 3 Action Outside Range of Door Count = %d\n", Door_Count);
+		}
+	}
+}
+
+Push Close_1
+{
+	If(Startup_Lock = 2)
+	{
+		trace("Tailwind iQ3 - Close_1\n");
+		if (Door_Count >= 1)
+		{
+			MyTailwind.Send_Garage_Door_Command(Device_IP, 0, "close");
+		}
+		else
+		{
+			trace("Tailwind iQ3 - Door 1 Action Outside Range of Door Count = %d\n", Door_Count);
+		}
+	}
+}
+
+Push Close_2
+{
+	If(Startup_Lock = 2)
+	{
+		trace("Tailwind iQ3 - Close_2\n");
+		if (Door_Count >= 2)
+		{
+			MyTailwind.Send_Garage_Door_Command(Device_IP, 1, "close");
+		}
+		else
+		{
+			trace("Tailwind iQ3 - Door 2 Action Outside Range of Door Count = %d\n", Door_Count);
+		}
+	}
+}
+
+Push Close_3
+{
+	If(Startup_Lock = 2)
+	{
+		trace("Tailwind iQ3 - Close_3\n");
+		if (Door_Count >= 3)
+		{
+			MyTailwind.Send_Garage_Door_Command(Device_IP, 2, "close");
+		}
+		else
+		{
+			trace("Tailwind iQ3 - Door 3 Action Outside Range of Door Count = %d\n", Door_Count);
+		}
+	}
+}
+
+EVENTHANDLER _onSerialValueChange(SerialChangeEventArgs e)
+{
+
+	If (e.Device_IP = Device_IP)
+	{
+		trace("Tailwind iQ3 - EventHandler - Device_IP = %s, Door_1_State = %s, Door_2_State = %s, Door_3_State = %s\n",
+			e.Device_IP, e.Door_1_State, e.Door_2_State, e.Door_3_State);
+		processFeedback(e);
+	}
+}
+
+/*******************************************************************************************
+  Main()
+*******************************************************************************************/
+Function Main()
+{
+	Startup_Lock = 0;
+    WaitForInitializationComplete();
+	Open_1_FB = Off;
+	Close_1_FB = Off;
+	Open_2_FB = Off;
+	Close_2_FB = Off;
+	Open_3_FB = Off;
+	Close_3_FB = Off;
+	RegisterEvent(SignalChangeEvents, onSerialValueChange, _onSerialValueChange);
+	Startup_Lock = 1;
+	Trace("Tailwind iQ3 - EventHandler - Main Complete\n");
+}
+

@@ -1,0 +1,195 @@
+/*******************************************************************************************
+  SIMPL+ Module Information
+*******************************************************************************************/
+/*
+Dealer Name:
+System Name:
+System Number:
+Programmer:	JMB
+Comments: modified by mk 1332521 Ontario Inc
+*/
+
+/*******************************************************************************************
+  Compiler Directives
+*******************************************************************************************/
+#SYMBOL_NAME "Tailwind Light v1.1"
+#HINT "Tailwind Light"
+#CATEGORY "32"
+#DEFAULT_VOLATILE
+#ENABLE_STACK_CHECKING
+//#ENABLE_TRACE
+
+#HELP_BEGIN
+This module works the Tailwind API to control a Tailwind light
+
+Inputs
+    Init              - Pulse to initialize communications
+
+    Auto              - Pulse to light mode to auto
+    Manual            - Pulse to set light mode to manual
+
+Outputs
+    Auto_FB           - High if light in auto mode
+    Manual_FB         - High if light in manual mode
+
+    Pwm_Channel       - PWM channel
+    Light_Power       - Light power level
+    Light_Frequency   - Light frequency
+    Radar_Distance    - Radar distance
+    Radar_Lux         - Radar lux level
+    Radar_Delay       - Radar delay
+
+    Result$           - Result string from device
+    Product$          - Product identifier
+    Dev_Id$           - Device ID
+    Proto_Ver$        - Protocol version
+    Fw_Ver$           - Firmware version
+
+Paramteters
+    Device_IP        - IP Address of Tailwind Light
+#HELP_END
+
+/*******************************************************************************************
+  Include Libraries
+*******************************************************************************************/
+#USER_SIMPLSHARP_LIBRARY "Tailwind"
+
+/*******************************************************************************************
+  DIGITAL, ANALOG and SERIAL INPUTS and OUTPUTS
+*******************************************************************************************/
+DIGITAL_INPUT 		_SKIP_,  _SKIP_, Init, _SKIP_;
+DIGITAL_INPUT		_SKIP_, Auto, Manual;
+DIGITAL_OUTPUT		_SKIP_,  _SKIP_, _SKIP_,  _SKIP_;
+DIGITAL_OUTPUT		_SKIP_, Auto_FB, Manual_FB;
+
+ANALOG_OUTPUT		Pwm_Channel, Light_Power, Light_Frequency;
+ANALOG_OUTPUT		Radar_Distance, Radar_Lux, Radar_Delay;
+
+STRING_OUTPUT		Result$, Product$, Dev_Id$, Proto_Ver$, Fw_Ver$;
+
+/*******************************************************************************************
+  Parameters
+*******************************************************************************************/
+STRING_PARAMETER Device_IP[20];
+
+/*******************************************************************************************
+  Parameter Properties
+*******************************************************************************************/
+#BEGIN_PARAMETER_PROPERTIES Device_IP
+	propValidUnits = unitString;
+	propShortDescription = "IP Address of Tailwind Light";
+	#BEGIN_PROP_FULL_DESCRIPTION  "IP Address of Tailwind Light"  #END_PROP_FULL_DESCRIPTION
+#END_PARAMETER_PROPERTIES
+
+/*******************************************************************************************
+  Global Variables
+*******************************************************************************************/
+INTEGER Startup_Lock;
+
+Tailwind MyTailwind;
+
+/*******************************************************************************************
+  Functions
+*******************************************************************************************/
+function processFeedback(SerialChangeEventArgs e)
+{
+	trace("Tailwind Light - processFeedback - Light_Mode = %s\n", e.Light_Mode);
+
+	// Top-level attributes
+	Result$ = e.Result;
+	Product$ = e.Product;
+	Dev_Id$ = e.Dev_Id;
+	Proto_Ver$ = e.Proto_Ver;
+	Fw_Ver$ = e.Fw_Ver;
+	Pwm_Channel = e.Pwm_Channel;
+
+	// Light attributes
+	Light_Power = e.Light_Power;
+	Light_Frequency = e.Light_Frequency;
+
+	// Radar attributes
+	Radar_Distance = e.Radar_Distance;
+	Radar_Lux = e.Radar_Lux;
+	Radar_Delay = e.Radar_Delay;
+
+	// Mode feedback
+	if (e.Light_Mode = "")
+	{
+		Auto_FB = OFF;
+		Manual_FB = OFF;
+	}
+	else if (e.Light_Mode = "auto")
+	{
+		Manual_FB = OFF;
+		Auto_FB = ON;
+	}
+	else if (e.Light_Mode = "manual")
+	{
+		Auto_FB = OFF;
+		Manual_FB = ON;
+	}
+	else
+	{
+		Auto_FB = OFF;
+		Manual_FB = OFF;
+		trace("Tailwind Light - processFeedback - Unsupported Light Mode = %s\n", e.Light_Mode);
+	}
+}
+
+
+/*******************************************************************************************
+  Event Handlers
+*******************************************************************************************/
+PUSH Init
+{
+	If(Startup_Lock = 1)
+	{
+		trace("Tailwind Light - Init\n");
+		MyTailwind.Set_Status_Report_URL(Device_IP);
+		Delay(100);
+		MyTailwind.Get_Device_Status(Device_IP);
+		Startup_Lock = 2;
+	}
+}
+
+Push Auto
+{
+	If(Startup_Lock = 2)
+	{
+		trace("Tailwind Light - Auto\n");
+		MyTailwind.Set_Light_Mode(Device_IP, "auto");
+	}
+}
+
+Push Manual
+{
+	If(Startup_Lock = 2)
+	{
+		trace("Tailwind Light - Manual\n");
+		MyTailwind.Set_Light_Mode(Device_IP, "manual");
+	}
+}
+
+EVENTHANDLER _onSerialValueChange(SerialChangeEventArgs e)
+{
+	If (e.Device_IP = Device_IP)
+	{
+		trace("Tailwind Light - EventHandler - Device_IP = %s, Light_Mode = %s\n", e.Device_IP, e.Light_Mode);
+		processFeedback(e);
+	}
+}
+
+/*******************************************************************************************
+  Main()
+*******************************************************************************************/
+Function Main()
+{
+	Startup_Lock = 0;
+    WaitForInitializationComplete();
+	Auto_FB = Off;
+	Manual_FB = Off;
+	RegisterEvent(SignalChangeEvents, onSerialValueChange, _onSerialValueChange);
+	Startup_Lock = 1;
+	Trace("Tailwind Light - EventHandler - Main Complete\n");
+}
+

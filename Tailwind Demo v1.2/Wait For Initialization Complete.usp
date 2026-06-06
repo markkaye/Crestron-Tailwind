@@ -1,0 +1,32 @@
+/*******************************************************************************************
+  SIMPL+ Module Information
+*******************************************************************************************/
+/*
+Dealer Name:		Assurity Design Group
+System Name:
+System Number:
+Programmer:			Jay Basen
+Comments:
+*/
+
+/*******************************************************************************************
+  Compiler Directives
+*******************************************************************************************/
+#SYMBOL_NAME "Wait For Initialization Complete"
+#HINT "Output Pulsed After WaitForInitializationComplete Is Done"
+#CATEGORY "32" 
+#DEFAULT_VOLATILE
+
+/*******************************************************************************************
+  DIGITAL, ANALOG and SERIAL INPUTS and OUTPUTS
+*******************************************************************************************/
+DIGITAL_OUTPUT Initialization_Complete;
+/*******************************************************************************************
+  Main()
+*******************************************************************************************/
+Function Main()
+{
+	WaitForInitializationComplete();
+	Pulse(100, Initialization_Complete);
+}
+

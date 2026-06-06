@@ -1,0 +1,27 @@
+# Build output
+bin/
+obj/
+*.dll
+*.pdb
+
+# SIMPL+ compiled/work files
+SPlsWork/
+
+# Compiled archives
+*_compiled.zip
+
+# Visual Studio
+*.suo
+*.user
+*.sln.cache
+*.cache
+
+# Crestron compiled
+*.lpz
+*.lpz.hash
+*.sig
+*.sm2
+*.smft
+*.dat
+*.dat.der
+*.ini
